@@ -7,3 +7,8 @@ media/
 AWS_GUIDE.md
 study.md
 EVERYTHINGWORK.md
+.env
+.env.*
+!.env.example
+*.pyc
+staticfiles/
