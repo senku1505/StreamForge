@@ -51,6 +51,6 @@ The worker writes to the database directly; it does not call the web server.
 ## Why this design
 
 - **Queue between upload and transcode.** Transcoding is far slower than a request, so the upload returns at once and the page polls for status.
-- **HLS.** The video is cut into 6-second segments at two sizes, so the player can switch quality and seek without downloading the whole file.
+- **HLS.** The video is cut into short segments (about 8 seconds at 30 fps) at two sizes, so the player can switch quality and seek without downloading the whole file.
 - **Everything in one container for the demo.** `start.sh` runs Redis, the worker and Gunicorn together, which suits a single Hugging Face Space.
 - **Optional object storage.** A Space's disk is rebuilt on restart, so in S3 mode files and a small `metadata.json` per video live in the bucket.
