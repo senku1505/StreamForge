@@ -3,6 +3,11 @@
 # Exit immediately if a command exits with a non-zero status
 set -e
 
+# All gunicorn workers must share one key, so make it here if none was given.
+if [ -z "$DJANGO_SECRET_KEY" ]; then
+    export DJANGO_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(50))')"
+fi
+
 echo "==> Starting Redis server..."
 redis-server --daemonize yes
 
