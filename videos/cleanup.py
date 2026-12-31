@@ -26,6 +26,19 @@ def run():
         username__startswith="guest-", videos__isnull=True, date_joined__lt=now - timedelta(days=3)
     ).delete()
     RateEvent.objects.filter(created_at__lt=now - timedelta(days=1)).delete()
+    remove_stray_sources()
+
+
+def remove_stray_sources():
+    """An upload link still works after its video is deleted: remove what nobody owns.
+
+    Every upload has its row before the browser gets the link, so a file without one is junk.
+    """
+    found = storage.keys("sources/")  # list first: rows for later files already exist
+    wanted = set(Video.objects.exclude(source_key="").values_list("source_key", flat=True))
+    for key in found:
+        if key not in wanted:
+            storage.delete(key)
 
 
 def run_if_due(every=3600):

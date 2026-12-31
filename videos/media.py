@@ -85,6 +85,12 @@ def plan_qualities(width, height):
     return qualities
 
 
+def largest_output(qualities, duration):
+    """The most bytes the streams can reasonably take: every quality at its bitrate cap."""
+    kbps = sum(q.kbps + 128 for q in qualities)  # 128 for the audio
+    return int(kbps * 1000 / 8 * duration)
+
+
 def transcode_command(source, out_dir, qualities, has_audio):
     """One FFmpeg run: decode once, encode every quality."""
     count = len(qualities)

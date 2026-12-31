@@ -52,6 +52,7 @@ if (form) {
     }
     const button = form.querySelector("button");
     button.disabled = true;
+    let unfinished; // an entry whose file has not arrived yet
     try {
       const { video, upload_url } = await api("/api/videos/", {
         method: "POST",
@@ -62,8 +63,10 @@ if (form) {
           size: file.size,
         },
       });
+      unfinished = video.id;
       await put(upload_url, file, (percent) => show(`Uploading · ${Math.round(percent)}%`, percent));
       const queued = await api(`/api/videos/${video.id}/uploaded/`, { method: "POST" });
+      unfinished = null;
       form.hidden = true;
       document.querySelector("#link").href = `/w/${video.id}/`;
       document.querySelector("#done").hidden = false;
@@ -71,6 +74,8 @@ if (form) {
       await follow(video.id, (now) => show(stageText(now), now.status === "done" ? 100 : now.progress));
     } catch (error) {
       show(error.message, 0);
+      // Do not leave an empty entry using up one of the user's places.
+      if (unfinished) await api(`/api/videos/${unfinished}/`, { method: "DELETE" }).catch(() => {});
       button.disabled = false;
     }
   });

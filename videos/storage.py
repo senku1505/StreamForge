@@ -77,6 +77,11 @@ def delete(key):
     client().delete_object(Bucket=settings.S3_BUCKET, Key=key)
 
 
+def keys(prefix):
+    pages = client().get_paginator("list_objects_v2").paginate(Bucket=settings.S3_BUCKET, Prefix=prefix)
+    return [item["Key"] for page in pages for item in page.get("Contents", [])]
+
+
 def delete_prefix(prefix):
     pages = client().get_paginator("list_objects_v2").paginate(Bucket=settings.S3_BUCKET, Prefix=prefix)
     for page in pages:

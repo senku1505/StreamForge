@@ -9,9 +9,10 @@ from pathlib import Path
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Sum
 
 from . import captions, media, queue, storage
-from .models import Rendition
+from .models import Rendition, Video
 
 log = logging.getLogger(__name__)
 
@@ -103,6 +104,13 @@ def make_captions(source, folder, video):
         return "", "", ""
 
 
+def check_room(video, needed):
+    """The upload check only knew the file's size. The streams can be much bigger."""
+    others = Video.objects.exclude(pk=video.pk).aggregate(total=Sum("size_bytes"))["total"] or 0
+    if others + needed > settings.STORAGE_CAP_BYTES:
+        raise media.BadVideo("The free storage for this demo is full. Please try again later.")
+
+
 def process(video):
     """Do one claimed job. The caller handles errors."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -120,6 +128,7 @@ def process(video):
             raise media.BadVideo(f"Videos can be at most {minutes} minutes long.")
 
         qualities = media.plan_qualities(info.width, info.height)
+        check_room(video, media.largest_output(qualities, info.duration))
         for quality in qualities:
             (out / quality.name).mkdir()
         ffmpeg(

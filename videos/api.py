@@ -235,7 +235,9 @@ class ViewCountView(APIView):
     def post(self, request, public_id):
         """Count a play: once per visitor per video per hour, not counting the owner."""
         video = get_object_or_404(Video, public_id=public_id, status=Video.Status.DONE)
-        if can_view(request.user, video) and video.owner_id != request.user.id:
+        if not can_view(request.user, video):
+            raise Http404
+        if video.owner_id != request.user.id:
             if limits.allow(f"view:{video.public_id}:{limits.visitor(request)}", 1, 3600):
                 Video.objects.filter(pk=video.pk).update(views=F("views") + 1)
         return Response(status=204)

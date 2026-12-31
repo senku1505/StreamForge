@@ -7,6 +7,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from django.test import override_settings
+
 from videos import media, storage
 from videos.management.commands.worker import run_one
 from videos.models import Video
@@ -87,6 +89,16 @@ class TranscodeTests(Base):
         self.assertEqual(video.status, "failed")
         self.assertIn("not a video file", video.error)
         self.assertIsNone(storage.size("sources/x.mp4"))
+
+    @override_settings(STORAGE_CAP_BYTES=1000)
+    def test_no_room_for_the_streams(self):
+        source = self.folder / "in.mp4"
+        make_video(source, seconds=2)
+        video = self.job(source)
+        run_one()
+        video.refresh_from_db()
+        self.assertEqual(video.status, "failed")
+        self.assertIn("storage", video.error)
 
     def test_nothing_to_do(self):
         self.assertFalse(run_one())

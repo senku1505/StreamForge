@@ -50,7 +50,7 @@ flowchart LR
 | Worker | `videos/management/commands/worker.py` | Waits to be woken, runs jobs |
 | Pipeline | `videos/transcode.py`, `media.py`, `captions.py` | FFmpeg and Whisper |
 | Storage | `videos/storage.py` | Every bucket call, including signing |
-| Housekeeping | `videos/cleanup.py` | Removes expired and unfinished uploads |
+| Housekeeping | `videos/cleanup.py` | Removes expired and unfinished uploads and stray files |
 
 ## How it works
 
@@ -103,7 +103,7 @@ Neon's free database sleeps after a few idle minutes and has a monthly compute a
 
 ## Security
 
-- Session cookie login with CSRF checks on every write, including login and signup
+- Session cookie login, with CSRF checks on login, sign-up and every signed-in write
 - A Content Security Policy that allows only the site's own scripts
 - Pages build elements with `textContent`, never from HTML strings
 - FFmpeg may only open video containers and local files, so a playlist disguised as a video cannot make it read other files
@@ -144,7 +144,7 @@ From your computer, with the production `DATABASE_URL` and other variables set:
 python manage.py createsuperuser
 ```
 
-Then open `/admin/`.
+Then open `/admin/`. Use a long password: that page has no rate limit.
 
 ## Environment variables
 
@@ -233,7 +233,7 @@ Login uses the session cookie. Every `POST`, `PATCH` and `DELETE` needs the `csr
 | Delete the source after success | Keeping it | Saves storage. Cannot re-encode later |
 | Guests cannot publish | Open publishing | Strangers cannot put content on the front page |
 
-**Limits.** One worker handles one video at a time, so uploads wait in line. The worker sleeps after 48 idle hours unless the daily ping works. Captions use a small model and will make mistakes. The total storage cap is checked per upload, so two people uploading at the same moment can pass it by one file.
+**Limits.** One worker handles one video at a time, so uploads wait in line. The worker sleeps after 48 idle hours unless the daily ping works. Captions use a small model and will make mistakes. Before encoding, the worker checks that the largest possible output still fits under the storage cap, so it can refuse a video that would in fact have fitted.
 
 **Next.** Several workers, an encoding preset chosen by video length, password reset, and reporting of abusive videos.
 

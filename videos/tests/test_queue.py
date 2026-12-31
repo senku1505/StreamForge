@@ -8,7 +8,7 @@ from django.db import connection, connections, transaction
 from django.test import TransactionTestCase
 from django.utils import timezone
 
-from videos import queue
+from videos import cleanup, queue, storage
 from videos.models import Video
 
 from .base import Base
@@ -84,6 +84,15 @@ class QueueTests(Base):
         Video.objects.all().delete()
         with self.assertRaises(queue.LostClaim):
             queue.update(job, progress=10)
+
+
+class CleanupTests(Base):
+    def test_a_file_without_a_video_is_removed(self):
+        video = self.video(self.user(), status="uploading", source_key="sources/kept.mp4")
+        self.put(video.source_key)
+        self.put("sources/stray.mp4")
+        cleanup.run()
+        self.assertEqual(storage.keys("sources/"), ["sources/kept.mp4"])
 
 
 @unittest.skipUnless(connection.vendor == "postgresql", "needs Postgres row locks")

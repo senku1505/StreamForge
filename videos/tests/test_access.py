@@ -107,6 +107,11 @@ class AccessTests(Base):
         video.refresh_from_db()
         self.assertEqual(video.views, 1)
 
+    def test_counting_a_view_does_not_reveal_a_private_video(self):
+        video = self.video(self.owner, visibility="private")
+        response = self.client.post(f"/api/videos/{video.public_id}/view/")
+        self.assertEqual(response.status_code, 404)
+
     def test_titles_are_never_treated_as_html(self):
         video = self.finished("public", title='<script>alert("x")</script>')
         page = self.client.get(f"/w/{video.public_id}/").content.decode()
