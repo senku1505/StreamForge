@@ -1,0 +1,36 @@
+{% extends "videos/base.html" %}{% load static %}
+{% block title %}Upload · StreamForge{% endblock %}
+{% block content %}
+<section class="narrow">
+  <h1>Upload</h1>
+  <p class="note">MP4, MOV, WebM, MKV or AVI, up to {{ max_upload_mb }} MB and {{ max_minutes }} minutes.</p>
+
+  {% if not user.is_authenticated %}
+    <p><button id="guest" type="button" class="solid">Continue as guest</button> or <a href="/login/?next=/upload/">sign in</a>.</p>
+    <p class="note">Guest videos are deleted after {{ guest_hours }} hours.</p>
+    <p id="status" class="note" aria-live="polite"></p>
+  {% else %}
+    <form id="upload" data-max-mb="{{ max_upload_mb }}">
+      <label class="drop">
+        <span id="chosen">Choose a video or drop it here</span>
+        <input type="file" name="file" accept=".mp4,.m4v,.mov,.webm,.mkv,.avi" required>
+      </label>
+      <label>Title <input type="text" name="title" maxlength="120" required></label>
+      <label>Who can watch
+        <select name="visibility">
+          <option value="unlisted">Unlisted: anyone with the link</option>
+          <option value="private">Private: only you</option>
+          <option value="public" {% if is_guest %}disabled{% endif %}>Public: listed in the library{% if is_guest %} (needs an account){% endif %}</option>
+        </select>
+      </label>
+      <button class="solid">Upload</button>
+    </form>
+    <div id="job" hidden>
+      <p id="stage" aria-live="polite"></p>
+      <progress id="bar" max="100" value="0"></progress>
+      <p id="done" hidden><a id="link" href="#">Watch it</a> · <a href="/upload/">Upload another</a></p>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}
+{% block scripts %}<script type="module" src="{% static 'videos/upload.js' %}"></script>{% endblock %}

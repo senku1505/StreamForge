@@ -1,14 +1,10 @@
-# .gitignore
-venv/
 __pycache__/
-db.sqlite3
-media/
-.DS_Store
-AWS_GUIDE.md
-study.md
-EVERYTHINGWORK.md
+*.pyc
+venv/
+.venv/
 .env
 .env.*
 !.env.example
-*.pyc
+local.sqlite3
 staticfiles/
+.DS_Store

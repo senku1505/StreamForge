@@ -1,0 +1,13 @@
+{% extends "videos/base.html" %}{% load static %}
+{% block content %}
+<section class="intro">
+  <h1>Upload a video. <span>Share a link.</span></h1>
+  <form id="search" role="search">
+    <input type="search" name="q" maxlength="80" placeholder="Search titles and spoken words" aria-label="Search" autocomplete="off">
+  </form>
+</section>
+<p id="status" class="note" aria-live="polite">Loading…</p>
+<ul id="videos" class="grid"></ul>
+<button id="more" type="button" hidden>Load more</button>
+{% endblock %}
+{% block scripts %}<script type="module" src="{% static 'videos/library.js' %}"></script>{% endblock %}

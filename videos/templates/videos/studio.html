@@ -1,0 +1,12 @@
+{% extends "videos/base.html" %}{% load static %}
+{% block title %}Studio · StreamForge{% endblock %}
+{% block content %}
+<section class="intro">
+  <h1>Studio</h1>
+  {% if is_guest %}<p class="note">You are a guest. These videos are deleted after {{ guest_hours }} hours.</p>{% endif %}
+</section>
+<p id="status" class="note" aria-live="polite">Loading…</p>
+<ul id="videos" class="rows" data-guest="{{ is_guest|yesno:'1,' }}"></ul>
+<button id="more" type="button" hidden>Load more</button>
+{% endblock %}
+{% block scripts %}<script type="module" src="{% static 'videos/studio.js' %}"></script>{% endblock %}

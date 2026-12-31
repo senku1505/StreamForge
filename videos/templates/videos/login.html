@@ -1,0 +1,15 @@
+{% extends "videos/base.html" %}{% load static %}
+{% block title %}Sign in · StreamForge{% endblock %}
+{% block content %}
+<section class="narrow">
+  <h1 id="heading">Sign in</h1>
+  <form id="account">
+    <label>Username <input type="text" name="username" autocomplete="username" minlength="3" maxlength="30" required></label>
+    <label>Password <input type="password" name="password" autocomplete="current-password" maxlength="128" required></label>
+    <button class="solid" id="submit">Sign in</button>
+  </form>
+  <p id="status" class="error" aria-live="polite"></p>
+  <p><button type="button" class="text" id="switch">Create an account</button> · <button type="button" class="text" id="guest">Continue as guest</button></p>
+</section>
+{% endblock %}
+{% block scripts %}<script type="module" src="{% static 'videos/login.js' %}"></script>{% endblock %}

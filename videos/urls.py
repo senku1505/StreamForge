@@ -1,26 +1,26 @@
 from django.urls import path
-from django.views.generic import TemplateView
-from .views import (
-    VideoListView, VideoDetailView, PersonalVideoListView,
-    SignupView, LoginView, GuestLoginView
-)
 
-# route mapping for pages & APIs
+from . import api, pages
+
 urlpatterns = [
-    # Frontend UI Routes
-    path('',           TemplateView.as_view(template_name="about.html"),      name='ui-home'),
-    path('login/',     TemplateView.as_view(template_name="login.html"),      name='ui-login'),
-    path('upload/',    TemplateView.as_view(template_name="upload.html"),     name='ui-upload'),
-    path('library/',   TemplateView.as_view(template_name="library.html"),    name='ui-library'),
-    path('my-videos/', TemplateView.as_view(template_name="my_videos.html"),  name='ui-my-videos'),
-    path('player/',    TemplateView.as_view(template_name="player.html"),     name='ui-player'),
-    path('about/',     TemplateView.as_view(template_name="about.html"),      name='ui-about'),
+    path("", pages.page("library"), name="library"),
+    path("upload/", pages.page("upload"), name="upload"),
+    path("login/", pages.page("login"), name="login"),
+    path("about/", pages.page("about"), name="about"),
+    path("studio/", pages.studio, name="studio"),
+    path("w/<str:public_id>/", pages.watch, name="watch"),
+    path("v/<str:public_id>/master.m3u8", pages.master),
+    path("v/<str:public_id>/captions.vtt", pages.captions),
+    path("v/<str:public_id>/<slug:name>.m3u8", pages.rendition),
 
-    # API Routes
-    path('api/signup/',         SignupView.as_view(),      name='api-signup'),
-    path('api/login/',          LoginView.as_view(),       name='api-login'),
-    path('api/login/guest/',    GuestLoginView.as_view(),  name='api-login-guest'),
-    path('api/videos/',         VideoListView.as_view(),   name='api-video-list'),
-    path('api/videos/personal/', PersonalVideoListView.as_view(), name='api-video-personal'),
-    path('api/videos/<int:pk>/', VideoDetailView.as_view(), name='api-video-detail'),
+    path("api/signup/", api.SignupView.as_view()),
+    path("api/login/", api.LoginView.as_view()),
+    path("api/guest/", api.GuestView.as_view()),
+    path("api/logout/", api.LogoutView.as_view()),
+    path("api/videos/", api.VideoListView.as_view()),
+    path("api/videos/mine/", api.MyVideosView.as_view()),
+    path("api/videos/<str:public_id>/", api.VideoView.as_view()),
+    path("api/videos/<str:public_id>/uploaded/", api.UploadedView.as_view()),
+    path("api/videos/<str:public_id>/retry/", api.RetryView.as_view()),
+    path("api/videos/<str:public_id>/view/", api.ViewCountView.as_view()),
 ]

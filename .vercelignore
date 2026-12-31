@@ -1,0 +1,8 @@
+.github
+deploy
+scripts
+videos/tests
+docs
+Dockerfile.worker
+requirements-worker.txt
+requirements-dev.txt

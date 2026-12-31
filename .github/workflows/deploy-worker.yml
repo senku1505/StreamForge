@@ -1,0 +1,21 @@
+# Run by hand from the Actions tab. Needs a repository secret HF_TOKEN (write access).
+name: Deploy worker
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "huggingface_hub>=1.0,<2"
+      - run: deploy/build-space.sh "$RUNNER_TEMP/space"
+      - run: hf upload senku1505/streamforge "$RUNNER_TEMP/space" . --repo-type=space --delete="*"
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}

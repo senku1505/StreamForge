@@ -1,0 +1,35 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}StreamForge{% endblock %}</title>
+  <meta name="description" content="Upload a video and share it as an adaptive stream.">
+  {% block meta %}{% endblock %}
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="{% static 'videos/app.css' %}">
+</head>
+<body>
+  <header class="bar">
+    <a class="brand" href="/">StreamForge</a>
+    <nav>
+      <a href="/" {% if request.path == "/" %}aria-current="page"{% endif %}>Library</a>
+      <a href="/upload/" {% if request.path == "/upload/" %}aria-current="page"{% endif %}>Upload</a>
+      {% if user.is_authenticated %}<a href="/studio/" {% if request.path == "/studio/" %}aria-current="page"{% endif %}>Studio</a>{% endif %}
+      <a href="/about/" {% if request.path == "/about/" %}aria-current="page"{% endif %}>About</a>
+      {% if user.is_authenticated %}
+        <button class="text" id="logout" type="button">Sign out{% if is_guest %} (guest){% else %} ({{ user.username }}){% endif %}</button>
+      {% else %}
+        <a href="/login/" {% if request.path == "/login/" %}aria-current="page"{% endif %}>Sign in</a>
+      {% endif %}
+    </nav>
+  </header>
+  <main>{% block content %}{% endblock %}</main>
+  <footer class="bar">
+    <span>Django, Postgres, FFmpeg, Whisper</span>
+    <a href="https://github.com/senku1505/StreamForge">Source</a>
+  </footer>
+  <script type="module" src="{% static 'videos/common.js' %}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

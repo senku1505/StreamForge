@@ -1,0 +1,47 @@
+{% extends "videos/base.html" %}{% load static %}
+{% block title %}{{ video.title }} · StreamForge{% endblock %}
+{% block meta %}
+<meta property="og:title" content="{{ video.title }}">
+<meta property="og:type" content="video.other">
+{% if video.visibility != "public" %}<meta name="robots" content="noindex">{% endif %}
+{% endblock %}
+{% block content %}
+<article id="watch" class="watch" data-id="{{ video.public_id }}" data-status="{{ video.status }}" data-mine="{{ mine|yesno:'1,' }}">
+  {% if video.status == "done" %}
+    <video controls playsinline preload="metadata" poster="{{ poster }}">
+      {% if video.captions %}<track kind="captions" label="Captions" srclang="{{ video.language|default:'en' }}" src="/v/{{ video.public_id }}/captions.vtt">{% endif %}
+    </video>
+    <div class="quality" id="quality" role="group" aria-label="Quality" hidden></div>
+  {% elif video.status == "failed" %}
+    <p class="error">This video could not be processed.{% if mine %} {{ video.error }}{% endif %}</p>
+  {% else %}
+    <div id="job">
+      <p id="stage" aria-live="polite">Waiting…</p>
+      <progress id="bar" max="100" value="{{ video.progress }}"></progress>
+    </div>
+  {% endif %}
+
+  <h1>{{ video.title }}</h1>
+  <p class="meta">
+    {{ video.owner.username }} · {{ video.views }} view{{ video.views|pluralize }} · {{ video.created_at|date:"j M Y" }} · {{ video.get_visibility_display }}
+  </p>
+  <p>
+    <button type="button" id="share">Copy link</button>
+    {% if mine %}<a href="/studio/">Edit in Studio</a>{% endif %}
+  </p>
+  {% if video.status == "done" %}
+    <dl class="facts">
+      <div><dt>Source</dt><dd>{{ video.width }}×{{ video.height }}</dd></div>
+      <div><dt>Streams</dt><dd>{% for r in renditions %}{{ r.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd></div>
+      <div><dt>Length</dt><dd>{{ video.duration|floatformat:0 }} s</dd></div>
+    </dl>
+    {% if video.transcript %}
+      <details><summary>Transcript</summary><p>{{ video.transcript }}</p></details>
+    {% endif %}
+  {% endif %}
+</article>
+{% endblock %}
+{% block scripts %}
+{% if video.status == "done" %}<script src="{% static 'videos/vendor/hls.light.min.js' %}"></script>{% endif %}
+<script type="module" src="{% static 'videos/watch.js' %}"></script>
+{% endblock %}

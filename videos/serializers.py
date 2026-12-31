@@ -1,27 +1,70 @@
-# videos/serializers.py
 from rest_framework import serializers
+
+from . import storage
 from .models import Video
 
+# Extensions we accept. FFmpeg checks the real content again on the worker.
+EXTENSIONS = {"mp4", "m4v", "mov", "webm", "mkv", "avi"}
+
+
 class VideoSerializer(serializers.ModelSerializer):
-    original_size_formatted = serializers.SerializerMethodField()
-    owner_username = serializers.CharField(source='owner.username', read_only=True)
+    """What the browser gets. Read only."""
+
+    id = serializers.CharField(source="public_id")
+    owner = serializers.CharField(source="owner.username")
+    mine = serializers.SerializerMethodField()
+    thumbnail = serializers.SerializerMethodField()
+    sprite = serializers.SerializerMethodField()
+    has_captions = serializers.SerializerMethodField()
 
     class Meta:
         model = Video
-        fields = '__all__'
+        fields = [
+            "id", "title", "owner", "mine", "visibility", "status", "stage", "progress",
+            "duration", "width", "height", "views", "language", "has_captions",
+            "thumbnail", "sprite", "created_at", "expires_at",
+        ]
 
-    def get_original_size_formatted(self, obj):
-        # convert original size to mb
-        try:
-            if obj.original_file and obj.original_file.size:
-                return f"{obj.original_file.size / (1024 * 1024):.2f} MB"
-        except Exception:
-            pass
-        return "—"
+    def get_mine(self, video):
+        return video.owner_id == self.context["request"].user.id
 
-    def validate_original_file(self, value):
-        # max size 500mb limit check
-        limit = 500 * 1024 * 1024
-        if value.size > limit:
-            raise serializers.ValidationError("File size exceeds 500MB limit.")
+    def signed(self, video, name):
+        return storage.presign_get(video.prefix + name) if video.status == Video.Status.DONE else None
+
+    def get_thumbnail(self, video):
+        return self.signed(video, "thumb.jpg")
+
+    def get_sprite(self, video):
+        return self.signed(video, "sprite.jpg")
+
+    def get_has_captions(self, video):
+        return bool(video.captions)
+
+    def to_representation(self, video):
+        data = super().to_representation(video)
+        # Only the owner is told why something failed, or whether it can be retried.
+        if data["mine"]:
+            data["error"] = video.error
+            data["can_retry"] = video.status == Video.Status.FAILED and bool(video.source_key)
+        return data
+
+
+class UploadSerializer(serializers.Serializer):
+    title = serializers.CharField(max_length=120)
+    filename = serializers.CharField(max_length=255)
+    size = serializers.IntegerField(min_value=1)
+    visibility = serializers.ChoiceField(Video.Visibility.choices, default=Video.Visibility.UNLISTED)
+
+    def validate_filename(self, value):
+        extension = value.rsplit(".", 1)[-1].lower() if "." in value else ""
+        if extension not in EXTENSIONS:
+            raise serializers.ValidationError("Use an MP4, MOV, WebM, MKV or AVI file.")
         return value
+
+
+class EditSerializer(serializers.ModelSerializer):
+    """The only two things an owner may change."""
+
+    class Meta:
+        model = Video
+        fields = ["title", "visibility"]
