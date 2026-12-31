@@ -2,10 +2,11 @@
 
 Upload a video and share it as an adaptive stream with captions, at 1080p or whatever the source allows.
 
-[Features](#features) · [Quick start](#quick-start) · [Architecture](#architecture) · [How it works](#how-it-works) · [Deploy](#deploy) · [API](#api) · [Decisions](#decisions)
+[Features](#features) · [Quick start](#quick-start) · [Architecture](#architecture) · [How it works](#how-it-works) · [Speed](#speed) · [Deploy](#deploy) · [API](#api) · [Decisions](#decisions)
 
 ## Features
 
+- Watchable early: the smallest quality is published first, while the rest is still encoding
 - HLS in up to three qualities that never upscale the source, cut into 6-second segments
 - Captions written by Whisper, and search over titles and spoken words
 - Public, unlisted and private videos, with share links and view counts
@@ -69,7 +70,11 @@ sequenceDiagram
     B->>A: POST /api/videos/{id}/uploaded/
     A->>S: is it there, and the right size?
     A->>W: POST /wake
-    W->>W: claim, encode, caption, upload
+    W->>W: claim the job
+    W->>S: smallest quality and previews
+    Note over B,S: watchable from here
+    W->>S: higher qualities
+    W->>W: captions, mark done
     B->>A: GET /api/videos/{id}/ every 2 s
 ```
 
@@ -91,7 +96,7 @@ uploading -> queued -> processing -> done
 
 ### Encoding
 
-One FFmpeg run decodes once and writes every quality. A keyframe is forced every 6 seconds so segments are exactly that long. Progress comes from FFmpeg's `-progress` output. Phone rotation and non-square pixels are handled before choosing sizes.
+Two FFmpeg runs: the smallest quality first, which is published at once, then the larger ones together, decoding once for both. A keyframe is forced every 6 seconds so segments are exactly that long. Progress comes from FFmpeg's `-progress` output. Phone rotation and non-square pixels are handled before choosing sizes.
 
 ### Playback
 
@@ -100,6 +105,17 @@ The bucket is private. The browser asks Django for a playlist; Django checks who
 ### Why the worker sleeps
 
 Neon's free database sleeps after a few idle minutes and has a monthly compute allowance. A worker polling every few seconds would keep it awake all month. Instead the website wakes the worker, which drains the queue and then waits, looking on its own only every 30 minutes or when a retry is due.
+
+## Speed
+
+Measured on 2 CPU cores, which is what a free Hugging Face Space gives, with a 60-second 1080p clip (59 MB) and captions off. The machine was not a Space, so expect different numbers there.
+
+| | Watchable after | Everything done after |
+| --- | --- | --- |
+| All qualities at once | 71 s | 71 s |
+| Smallest quality first (now) | 19 s | 72 s |
+
+Also: segments upload eight at a time, preview frames are cut from the small stream and not the upload (1.3 s instead of 6.3 s), and the worker is woken when an upload starts, so a sleeping one boots in the meantime. The `veryfast` encoding preset is used; `superfast` was 24% quicker but made files 15% bigger, and storage is the scarce free resource.
 
 ## Security
 
@@ -199,7 +215,7 @@ Login uses the session cookie. Every `POST`, `PATCH` and `DELETE` needs the `csr
 }
 ```
 
-`video` also holds `owner`, `mine`, `stage`, `duration`, `width`, `height`, `views`, `language`, `has_captions`, `thumbnail`, `sprite`, `created_at`, `expires_at`, and for the owner `error` and `can_retry`.
+`playable` turns true as soon as one quality can be watched, before `status` is `done`. `video` also holds `owner`, `mine`, `stage`, `duration`, `width`, `height`, `views`, `language`, `has_captions`, `thumbnail`, `sprite`, `created_at`, `expires_at`, and for the owner `error` and `can_retry`.
 
 ### Master playlist
 
@@ -230,6 +246,7 @@ Login uses the session cookie. Every `POST`, `PATCH` and `DELETE` needs the `csr
 | Private bucket with signed URLs | Public bucket | Real private videos. An issued link still works until it expires |
 | Upload straight to storage | Through the API | Works around the 4.5 MB limit. Needs a CORS rule and a second "uploaded" call |
 | Session cookies | JWT in `localStorage` | Scripts cannot read the cookie, and logout is immediate. Needs CSRF handling |
+| Publish the smallest quality first | Publishing everything together | Watchable about four times sooner. The upload is decoded twice |
 | Delete the source after success | Keeping it | Saves storage. Cannot re-encode later |
 | Guests cannot publish | Open publishing | Strangers cannot put content on the front page |
 

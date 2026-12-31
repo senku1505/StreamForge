@@ -153,6 +153,7 @@ class VideoListView(APIView):
             video.save()
 
         url = storage.presign_upload(video.source_key, data["size"], "application/octet-stream")
+        wake_worker()  # a sleeping worker can start up while the file is uploading
         return Response({"video": video_json(request, video), "upload_url": url}, status=201)
 
 
@@ -234,8 +235,8 @@ class RetryView(APIView):
 class ViewCountView(APIView):
     def post(self, request, public_id):
         """Count a play: once per visitor per video per hour, not counting the owner."""
-        video = get_object_or_404(Video, public_id=public_id, status=Video.Status.DONE)
-        if not can_view(request.user, video):
+        video = get_object_or_404(Video, public_id=public_id)
+        if not (video.playable and can_view(request.user, video)):
             raise Http404
         if video.owner_id != request.user.id:
             if limits.allow(f"view:{video.public_id}:{limits.visitor(request)}", 1, 3600):

@@ -4,7 +4,7 @@
 <section class="narrow prose">
   <h1>How it works</h1>
   <p>Your browser uploads the file straight to private object storage using a link that works for one file, for one hour.</p>
-  <p>The website adds a job to a queue in Postgres and wakes a worker. The worker encodes the video into several qualities with FFmpeg, cut into 6-second pieces, and writes captions with Whisper.</p>
+  <p>The website adds a job to a queue in Postgres and wakes a worker. The worker encodes the video into several qualities with FFmpeg, cut into 6-second pieces, and writes captions with Whisper. The smallest quality is published first, so you can watch before the rest is ready.</p>
   <p>When you press play, your browser asks for a playlist. You get one only if you are allowed to watch, and every piece in it is a link that expires.</p>
   <p class="note">This is a personal project running on free plans. Do not upload anything you cannot afford to lose.</p>
 </section>

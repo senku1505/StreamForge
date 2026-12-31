@@ -39,10 +39,13 @@ export function clock(seconds) {
 const STAGES = {
   starting: "Starting", downloading: "Fetching your file", analyzing: "Reading the video",
   transcoding: "Encoding", thumbnails: "Making previews", captions: "Writing captions",
-  uploading: "Publishing",
+  uploading: "Publishing", improving: "Encoding higher qualities",
 };
 
 export function stageText(video) {
+  if (video.playable && (video.status === "queued" || video.status === "processing")) {
+    return `Ready to watch. Adding higher qualities · ${video.progress}%`;
+  }
   if (video.status === "queued") return "Waiting for the worker. A sleeping worker can take a minute.";
   if (video.status === "processing") return `${STAGES[video.stage] ?? "Processing"} · ${video.progress}%`;
   if (video.status === "uploading") return "Upload not finished";

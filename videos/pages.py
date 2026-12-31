@@ -45,10 +45,9 @@ def visible_video(request, public_id):
 @ensure_csrf_cookie
 def watch(request, public_id):
     video = visible_video(request, public_id)
-    done = video.status == Video.Status.DONE
     return render(request, "videos/watch.html", {
         "video": video,
-        "poster": storage.presign_get(video.prefix + "thumb.jpg") if done else "",
+        "poster": storage.presign_get(video.prefix + "thumb.jpg") if video.playable else "",
         "renditions": video.renditions.all(),
         "mine": video.owner_id == request.user.id,
     })
@@ -58,23 +57,23 @@ def playlist_response(text, content_type="application/vnd.apple.mpegurl"):
     return HttpResponse(text, content_type=content_type)
 
 
-def finished(request, public_id):
+def playable(request, public_id):
     video = visible_video(request, public_id)
-    if video.status != Video.Status.DONE:
+    if not video.playable:
         raise Http404
     return video
 
 
 @never_cache
 def master(request, public_id):
-    video = finished(request, public_id)
+    video = playable(request, public_id)
     return playlist_response(media.master_playlist(video.renditions.all()))
 
 
 @never_cache
 def rendition(request, public_id, name):
     """The playlist the player reads, with a freshly signed URL for every segment."""
-    video = finished(request, public_id)
+    video = playable(request, public_id)
     found = get_object_or_404(video.renditions, name=name)
     return playlist_response(media.signed_playlist(
         found.playlist, lambda file: storage.presign_get(f"{video.prefix}{name}/{file}")
@@ -83,7 +82,7 @@ def rendition(request, public_id, name):
 
 @never_cache
 def captions(request, public_id):
-    video = finished(request, public_id)
+    video = playable(request, public_id)
     if not video.captions:
         raise Http404
     return playlist_response(video.captions, "text/vtt; charset=utf-8")

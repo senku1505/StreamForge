@@ -100,6 +100,31 @@ class TranscodeTests(Base):
         self.assertEqual(video.status, "failed")
         self.assertIn("storage", video.error)
 
+    def test_the_smallest_quality_can_be_watched_while_the_rest_is_made(self):
+        source = self.folder / "in.mp4"
+        make_video(source, seconds=2)
+        video = self.job(source)
+        real = media.transcode_command
+        calls = []
+
+        def second_run_breaks(*args):
+            calls.append(args)
+            return real(*args) if len(calls) == 1 else ["false"]
+
+        with patch("videos.media.transcode_command", side_effect=second_run_breaks):
+            run_one()
+        video.refresh_from_db()
+        self.assertEqual((video.status, video.playable), ("queued", True))
+        self.assertEqual([r.name for r in video.renditions.all()], ["480p"])
+        self.client.force_login(video.owner)
+        self.assertContains(self.client.get(f"/v/{video.public_id}/master.m3u8"), "480p.m3u8")
+
+        Video.objects.filter(pk=video.pk).update(run_after=video.created_at)  # skip the wait
+        run_one()
+        video.refresh_from_db()
+        self.assertEqual(video.status, "done")
+        self.assertEqual([r.name for r in video.renditions.all()], ["720p", "480p"])
+
     def test_nothing_to_do(self):
         self.assertFalse(run_one())
         self.assertFalse(Video.objects.exists())

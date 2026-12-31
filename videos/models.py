@@ -63,6 +63,11 @@ class Video(models.Model):
         return self.title
 
     @property
+    def playable(self):
+        """Watchable. True before `done`, once the smallest quality is published."""
+        return self.status == self.Status.DONE or self.duration is not None
+
+    @property
     def prefix(self):
         return f"videos/{self.public_id}/"
 

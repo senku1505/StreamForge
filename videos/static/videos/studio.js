@@ -26,6 +26,7 @@ function row(video) {
   const bar = el("progress", { max: 100 });
   const picture = el("a", { href: `/w/${video.id}/` }, thumbnail(video));
   const retry = el("button", { type: "button" }, "Retry");
+  let hasPicture = video.playable;
   const item = el(
     "li",
     {},
@@ -55,7 +56,10 @@ function row(video) {
     bar.hidden = !busy(now);
     bar.value = now.progress;
     retry.hidden = !now.can_retry;
-    if (now.status === "done") picture.replaceChildren(thumbnail(now));
+    if (now.playable && !hasPicture) {
+      picture.replaceChildren(thumbnail(now));
+      hasPicture = true;
+    }
   }
 
   async function save(changes) {

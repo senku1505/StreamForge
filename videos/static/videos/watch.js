@@ -40,12 +40,22 @@ if (player) {
   player.addEventListener("play", () => api(`/api/videos/${id}/view/`, { method: "POST" }).catch(() => {}), {
     once: true,
   });
-} else if (status !== "failed") {
+}
+
+// Still being worked on: show progress, and pick up what is new when it arrives.
+if (status === "queued" || status === "processing" || status === "uploading") {
   const stage = document.querySelector("#stage");
   const bar = document.querySelector("#bar");
   follow(id, (video) => {
     stage.textContent = stageText(video);
     bar.value = video.progress;
-    if (video.status === "done" || video.status === "failed") location.reload();
+    const finished = video.status === "done" || video.status === "failed";
+    if (!player) {
+      if (video.playable || finished) location.reload();
+    } else if (finished) {
+      if (player.paused && player.currentTime === 0) location.reload();
+      // Someone is watching: offer the reload instead of interrupting them.
+      else stage.replaceChildren(el("a", { href: location.href }, "All qualities are ready. Reload"));
+    }
   });
 }

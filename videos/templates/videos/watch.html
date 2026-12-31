@@ -7,11 +7,19 @@
 {% endblock %}
 {% block content %}
 <article id="watch" class="watch" data-id="{{ video.public_id }}" data-status="{{ video.status }}" data-mine="{{ mine|yesno:'1,' }}">
-  {% if video.status == "done" %}
+  {% if video.playable %}
     <video controls playsinline preload="metadata" poster="{{ poster }}">
       {% if video.captions %}<track kind="captions" label="Captions" srclang="{{ video.language|default:'en' }}" src="/v/{{ video.public_id }}/captions.vtt">{% endif %}
     </video>
     <div class="quality" id="quality" role="group" aria-label="Quality" hidden></div>
+    {% if video.status == "queued" or video.status == "processing" %}
+      <div id="job">
+        <p id="stage" class="meta" aria-live="polite">Higher qualities are on the way</p>
+        <progress id="bar" max="100" value="{{ video.progress }}"></progress>
+      </div>
+    {% elif video.status == "failed" and mine %}
+      <p class="error">The higher qualities could not be made. {{ video.error }}</p>
+    {% endif %}
   {% elif video.status == "failed" %}
     <p class="error">This video could not be processed.{% if mine %} {{ video.error }}{% endif %}</p>
   {% else %}
@@ -29,7 +37,7 @@
     <button type="button" id="share">Copy link</button>
     {% if mine %}<a href="/studio/">Edit in Studio</a>{% endif %}
   </p>
-  {% if video.status == "done" %}
+  {% if video.playable %}
     <dl class="facts">
       <div><dt>Source</dt><dd>{{ video.width }}×{{ video.height }}</dd></div>
       <div><dt>Streams</dt><dd>{% for r in renditions %}{{ r.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd></div>
@@ -42,6 +50,6 @@
 </article>
 {% endblock %}
 {% block scripts %}
-{% if video.status == "done" %}<script src="{% static 'videos/vendor/hls.light.min.js' %}"></script>{% endif %}
+{% if video.playable %}<script src="{% static 'videos/vendor/hls.light.min.js' %}"></script>{% endif %}
 <script type="module" src="{% static 'videos/watch.js' %}"></script>
 {% endblock %}

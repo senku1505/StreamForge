@@ -5,6 +5,7 @@ import logging
 import subprocess
 import tempfile
 import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 from django.conf import settings
@@ -18,6 +19,7 @@ log = logging.getLogger(__name__)
 
 SPRITE_COLUMNS = SPRITE_ROWS = 5
 FFMPEG_TIMEOUT = 45 * 60
+UPLOAD_THREADS = 8
 TYPES = {".ts": "video/mp2t", ".jpg": "image/jpeg"}
 
 
@@ -69,25 +71,35 @@ def reporter(video, stage, start, end):
     return report
 
 
-def make_images(source, folder, duration):
-    common = ["ffmpeg", "-hide_banner", "-nostdin", "-y", "-loglevel", "error", *media.INPUT_FLAGS]
-    ffmpeg([*common, "-ss", str(min(1.0, duration / 2)), "-i", str(source), "-map", "0:v:0",
-            "-frames:v", "1", "-vf", "scale=640:-2", "-q:v", "4", str(folder / "thumb.jpg")])
-    # 25 frames spread over the whole video, for the hover preview.
+def make_images(source, small, folder, duration):
+    """A thumbnail from the upload, and 25 frames for the hover preview.
+
+    The frames come from the smallest stream we just made: it is much cheaper to
+    decode than the upload.
+    """
+    common = ["ffmpeg", "-hide_banner", "-nostdin", "-y", "-loglevel", "error"]
+    ffmpeg([*common, *media.INPUT_FLAGS, "-ss", str(min(1.0, duration / 2)), "-i", str(source),
+            "-map", "0:v:0", "-frames:v", "1", "-vf", "scale=640:-2", "-q:v", "4",
+            str(folder / "thumb.jpg")])
+    joined = folder.parent / "preview.ts"  # our own segments, so no format guessing
+    with joined.open("wb") as out:
+        for _, name in media.segments((small / "index.m3u8").read_text()):
+            out.write((small / name).read_bytes())
     frames = SPRITE_COLUMNS * SPRITE_ROWS
     filters = (
         f"fps={frames}/{duration:.3f},scale=160:90:force_original_aspect_ratio=decrease,"
         f"pad=160:90:-1:-1,tile={SPRITE_COLUMNS}x{SPRITE_ROWS}"
     )
-    ffmpeg([*common, "-i", str(source), "-map", "0:v:0", "-vf", filters,
-            "-frames:v", "1", "-q:v", "5", str(folder / "sprite.jpg")])
+    ffmpeg([*common, "-protocol_whitelist", "file", "-f", "mpegts", "-i", str(joined),
+            "-map", "0:v:0", "-vf", filters, "-frames:v", "1", "-q:v", "5",
+            str(folder / "sprite.jpg")])
 
 
 def make_captions(source, folder, video):
     """Captions are a bonus: if they fail, the video is still published."""
     if not captions.available():
         return "", "", ""
-    report = reporter(video, "captions", 72, 90)
+    report = reporter(video, "captions", 90, 99)
     try:
         audio = folder / "audio.wav"
         ffmpeg(["ffmpeg", "-hide_banner", "-nostdin", "-y", "-loglevel", "error",
@@ -111,8 +123,55 @@ def check_room(video, needed):
         raise media.BadVideo("The free storage for this demo is full. Please try again later.")
 
 
+def upload(video, out, files, report):
+    """Send files to storage several at a time: there are many small segments."""
+    with ThreadPoolExecutor(UPLOAD_THREADS) as pool:
+        jobs = [
+            pool.submit(storage.upload, path, video.prefix + path.relative_to(out).as_posix(),
+                        TYPES[path.suffix])
+            for path in files
+        ]
+        try:
+            for number, job in enumerate(as_completed(jobs), 1):
+                job.result()
+                report(number / len(jobs))  # database writes stay on this thread
+        except BaseException:
+            pool.shutdown(cancel_futures=True)
+            raise
+
+
+def publish(video, out, qualities, report, extra_files=(), **fields):
+    """Upload these qualities and make them playable."""
+    renditions, files = [], list(extra_files)
+    for quality in qualities:
+        folder = out / quality.name
+        playlist = (folder / "index.m3u8").read_text()
+        renditions.append(
+            Rendition(
+                video=video, name=quality.name, width=quality.width, height=quality.height,
+                playlist=playlist, bandwidth=media.peak_bandwidth(playlist, folder),
+            )
+        )
+        files += sorted(folder.glob("*.ts"))
+    upload(video, out, files, report)
+    with transaction.atomic():
+        queue.update(video, **fields)  # first, so nothing is written if the job was lost
+        Rendition.objects.filter(video=video, name__in=[q.name for q in qualities]).delete()
+        Rendition.objects.bulk_create(renditions)
+
+
+def encode(source, out, qualities, info, report):
+    for quality in qualities:
+        (out / quality.name).mkdir()
+    ffmpeg(media.transcode_command(source, out, qualities, info.has_audio), info.duration, report)
+
+
 def process(video):
-    """Do one claimed job. The caller handles errors."""
+    """Do one claimed job. The caller handles errors.
+
+    The smallest quality is published first, so the video can be watched while the
+    bigger ones are still being encoded.
+    """
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         source, out = tmp / "source", tmp / "out"
@@ -129,48 +188,30 @@ def process(video):
 
         qualities = media.plan_qualities(info.width, info.height)
         check_room(video, media.largest_output(qualities, info.duration))
-        for quality in qualities:
-            (out / quality.name).mkdir()
-        ffmpeg(
-            media.transcode_command(source, out, qualities, info.has_audio),
-            info.duration,
-            reporter(video, "transcoding", 5, 70),
+        smallest, larger = qualities[-1:], qualities[:-1]
+
+        encode(source, out, smallest, info, reporter(video, "transcoding", 5, 25))
+        queue.update(video, stage="thumbnails", progress=25)
+        make_images(source, out / smallest[0].name, out, info.duration)
+        publish(
+            video, out, smallest, reporter(video, "uploading", 27, 30),
+            extra_files=[out / "thumb.jpg", out / "sprite.jpg"],
+            duration=info.duration, width=info.width, height=info.height,
         )
 
-        queue.update(video, stage="thumbnails", progress=70)
-        make_images(source, out, info.duration)
+        if larger:
+            encode(source, out, larger, info, reporter(video, "improving", 30, 80))
+            publish(video, out, larger, reporter(video, "uploading", 80, 90))
 
         vtt, transcript, language = ("", "", "")
         if info.has_audio:
             vtt, transcript, language = make_captions(source, tmp, video)
 
-        renditions = []
-        for quality in qualities:
-            playlist = (out / quality.name / "index.m3u8").read_text()
-            renditions.append(
-                Rendition(
-                    video=video, name=quality.name, width=quality.width, height=quality.height,
-                    playlist=playlist,
-                    bandwidth=media.peak_bandwidth(playlist, out / quality.name),
-                )
-            )
-
-        report = reporter(video, "uploading", 90, 99)
-        files = [p for p in sorted(out.rglob("*")) if p.suffix in TYPES]
-        for number, path in enumerate(files, 1):
-            key = video.prefix + path.relative_to(out).as_posix()
-            storage.upload(path, key, TYPES[path.suffix])
-            report(number / len(files))
-        stored = sum(p.stat().st_size for p in files)
-
         source_key = video.source_key
-        with transaction.atomic():
-            queue.update(  # first, so nothing is written if the job was lost
-                video, status=queue.Status.DONE, stage="", progress=100, error="",
-                duration=info.duration, width=info.width, height=info.height,
-                captions=vtt, transcript=transcript, language=language,
-                size_bytes=stored, source_key="",
-            )
-            Rendition.objects.filter(video=video).delete()
-            Rendition.objects.bulk_create(renditions)
+        queue.update(
+            video, status=queue.Status.DONE, stage="", progress=100, error="",
+            captions=vtt, transcript=transcript, language=language,
+            size_bytes=sum(p.stat().st_size for p in out.rglob("*") if p.suffix in TYPES),
+            source_key="",
+        )
         storage.delete(source_key)  # only the streams are needed now

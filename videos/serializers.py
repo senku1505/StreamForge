@@ -16,20 +16,21 @@ class VideoSerializer(serializers.ModelSerializer):
     thumbnail = serializers.SerializerMethodField()
     sprite = serializers.SerializerMethodField()
     has_captions = serializers.SerializerMethodField()
+    playable = serializers.BooleanField()
 
     class Meta:
         model = Video
         fields = [
             "id", "title", "owner", "mine", "visibility", "status", "stage", "progress",
             "duration", "width", "height", "views", "language", "has_captions",
-            "thumbnail", "sprite", "created_at", "expires_at",
+            "thumbnail", "sprite", "playable", "created_at", "expires_at",
         ]
 
     def get_mine(self, video):
         return video.owner_id == self.context["request"].user.id
 
     def signed(self, video, name):
-        return storage.presign_get(video.prefix + name) if video.status == Video.Status.DONE else None
+        return storage.presign_get(video.prefix + name) if video.playable else None
 
     def get_thumbnail(self, video):
         return self.signed(video, "thumb.jpg")
