@@ -2,6 +2,8 @@
 
 Upload a video and share it as an adaptive stream with captions, at 1080p or whatever the source allows.
 
+![The library page](docs/screenshot.jpg)
+
 [Features](#features) · [Quick start](#quick-start) · [Architecture](#architecture) · [How it works](#how-it-works) · [Speed](#speed) · [Deploy](#deploy) · [API](#api) · [Decisions](#decisions)
 
 ## Features
@@ -146,7 +148,7 @@ In Cloudflare R2 create a bucket named `streamforge`, keep it private, and creat
 
 In the Space's **Settings → Variables and secrets** add `DJANGO_SECRET_KEY`, `DATABASE_URL`, `S3_ENDPOINT_URL`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET` and `WORKER_SECRET`.
 
-In GitHub add a repository secret `HF_TOKEN` (a Hugging Face token with write access), then run **Actions → Deploy worker**. This replaces whatever the Space was running. The worker creates the database tables when it starts.
+In GitHub add a repository secret `HF_TOKEN` (a Hugging Face token with write access), then run **Actions → Deploy worker** (GitHub shows that button only once the workflow is on `main`). This replaces whatever the Space was running. The worker creates the database tables when it starts.
 
 ### 4. Website
 
