@@ -1,4 +1,4 @@
-"""Turn one uploaded file into HLS, a thumbnail, a preview sprite and captions."""
+"""Turn one uploaded file into HLS, a thumbnail and a preview sprite."""
 
 import json
 import logging
@@ -12,7 +12,7 @@ from django.conf import settings
 from django.db import transaction
 from django.db.models import Sum
 
-from . import captions, media, queue, storage
+from . import media, queue, storage
 from .models import Rendition, Video
 
 log = logging.getLogger(__name__)
@@ -93,27 +93,6 @@ def make_images(source, small, folder, duration):
     ffmpeg([*common, "-protocol_whitelist", "file", "-f", "mpegts", "-i", str(joined),
             "-map", "0:v:0", "-vf", filters, "-frames:v", "1", "-q:v", "5",
             str(folder / "sprite.jpg")])
-
-
-def make_captions(source, folder, video):
-    """Captions are a bonus: if they fail, the video is still published."""
-    if not captions.available():
-        return "", "", ""
-    report = reporter(video, "captions", 90, 99)
-    try:
-        audio = folder / "audio.wav"
-        ffmpeg(["ffmpeg", "-hide_banner", "-nostdin", "-y", "-loglevel", "error",
-                *media.INPUT_FLAGS, "-i", str(source), "-map", "0:a:0",
-                "-ac", "1", "-ar", "16000", str(audio)])
-        lines, language = captions.transcribe(audio, report)
-        audio.unlink()
-        vtt, transcript = media.webvtt(lines)
-        return vtt, transcript, language if vtt else ""
-    except queue.LostClaim:
-        raise
-    except Exception:
-        log.exception("captions failed for %s", video.public_id)
-        return "", "", ""
 
 
 def check_room(video, needed):
@@ -201,16 +180,11 @@ def process(video):
 
         if larger:
             encode(source, out, larger, info, reporter(video, "improving", 30, 80))
-            publish(video, out, larger, reporter(video, "uploading", 80, 90))
-
-        vtt, transcript, language = ("", "", "")
-        if info.has_audio:
-            vtt, transcript, language = make_captions(source, tmp, video)
+            publish(video, out, larger, reporter(video, "uploading", 80, 99))
 
         source_key = video.source_key
         queue.update(
             video, status=queue.Status.DONE, stage="", progress=100, error="",
-            captions=vtt, transcript=transcript, language=language,
             size_bytes=sum(p.stat().st_size for p in out.rglob("*") if p.suffix in TYPES),
             source_key="",
         )

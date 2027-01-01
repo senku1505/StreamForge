@@ -48,6 +48,7 @@ def watch(request, public_id):
     return render(request, "videos/watch.html", {
         "video": video,
         "poster": storage.presign_get(video.prefix + "thumb.jpg") if video.playable else "",
+        "sprite": storage.presign_get(video.prefix + "sprite.jpg") if video.playable else "",
         "renditions": video.renditions.all(),
         "mine": video.owner_id == request.user.id,
     })
@@ -78,11 +79,3 @@ def rendition(request, public_id, name):
     return playlist_response(media.signed_playlist(
         found.playlist, lambda file: storage.presign_get(f"{video.prefix}{name}/{file}")
     ))
-
-
-@never_cache
-def captions(request, public_id):
-    video = playable(request, public_id)
-    if not video.captions:
-        raise Http404
-    return playlist_response(video.captions, "text/vtt; charset=utf-8")

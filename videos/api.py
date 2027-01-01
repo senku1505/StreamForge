@@ -6,7 +6,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
 from django.db import transaction
-from django.db.models import F, Q
+from django.db.models import F
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
@@ -115,11 +115,11 @@ def page_of(request, queryset):
 
 class VideoListView(APIView):
     def get(self, request):
-        """The public library, optionally searched by title or by what is said."""
+        """The public library, optionally searched by title."""
         videos = Video.objects.filter(visibility=Video.Visibility.PUBLIC, status=Video.Status.DONE)
         q = request.query_params.get("q", "").strip()[:80]
         if q:
-            videos = videos.filter(Q(title__icontains=q) | Q(transcript__icontains=q))
+            videos = videos.filter(title__icontains=q)
         return page_of(request, videos)
 
     def post(self, request):

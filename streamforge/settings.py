@@ -111,7 +111,6 @@ WORKER_SECRET = env("WORKER_SECRET")
 WORKER_IDLE_SECONDS = int(env("WORKER_IDLE_SECONDS", "1800"))
 JOB_MAX_ATTEMPTS = 3
 JOB_STALE_SECONDS = 300
-WHISPER_MODEL = env("WHISPER_MODEL", "base")
 
 # --- Limits that keep the project inside free tiers ---
 MAX_UPLOAD_BYTES = int(env("MAX_UPLOAD_MB", "200")) * 1024 * 1024

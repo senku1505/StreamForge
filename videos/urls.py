@@ -10,7 +10,6 @@ urlpatterns = [
     path("studio/", pages.studio, name="studio"),
     path("w/<str:public_id>/", pages.watch, name="watch"),
     path("v/<str:public_id>/master.m3u8", pages.master),
-    path("v/<str:public_id>/captions.vtt", pages.captions),
     path("v/<str:public_id>/<slug:name>.m3u8", pages.rendition),
 
     path("api/signup/", api.SignupView.as_view()),

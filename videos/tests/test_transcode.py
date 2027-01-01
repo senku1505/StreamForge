@@ -32,18 +32,13 @@ class TranscodeTests(Base):
         super().setUp()
         self.folder = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.folder)
-        captions = patch("videos.captions.transcribe", return_value=([(0, 2, "hello there")], "en"))
-        available = patch("videos.captions.available", return_value=True)
-        self.transcribe = captions.start()
-        available.start()
-        self.addCleanup(patch.stopall)
 
     def job(self, path):
         video = self.video(self.user(), status="queued", source_key="sources/x.mp4")
         storage.upload(path, video.source_key, "video/mp4")
         return video
 
-    def test_a_video_becomes_streams_images_and_captions(self):
+    def test_a_video_becomes_streams_and_images(self):
         source = self.folder / "in.mp4"
         make_video(source)
         video = self.job(source)
@@ -51,7 +46,6 @@ class TranscodeTests(Base):
         video.refresh_from_db()
         self.assertEqual((video.status, video.progress, video.error), ("done", 100, ""))
         self.assertEqual((video.width, video.height), (1280, 720))
-        self.assertEqual(video.transcript, "hello there")
 
         renditions = list(video.renditions.all())
         self.assertEqual([r.name for r in renditions], ["720p", "480p"])
@@ -64,16 +58,6 @@ class TranscodeTests(Base):
         self.assertTrue(storage.size(video.prefix + "sprite.jpg"))
         self.assertIsNone(storage.size("sources/x.mp4"))  # the upload is not kept
         self.assertGreater(video.size_bytes, 0)
-
-    def test_captions_failing_does_not_fail_the_video(self):
-        self.transcribe.side_effect = RuntimeError("model broke")
-        source = self.folder / "in.mp4"
-        make_video(source, size="320x240", seconds=2)
-        video = self.job(source)
-        with self.assertLogs("videos", "ERROR"):
-            run_one()
-        video.refresh_from_db()
-        self.assertEqual((video.status, video.captions), ("done", ""))
 
     def test_a_playlist_dressed_up_as_a_video_is_refused(self):
         """Without the format whitelist FFmpeg would follow it to other files."""

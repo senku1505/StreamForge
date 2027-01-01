@@ -39,17 +39,3 @@ class MediaTests(SimpleTestCase):
     def test_cover_art_is_not_a_video(self):
         with self.assertRaises(media.BadVideo):
             media.parse_probe(probe(disposition={"attached_pic": 1}))
-
-    def test_captions_escape_markup_and_timing_arrows(self):
-        vtt, text = media.webvtt([(0, 1.5, " a <b> --> c "), (2, 2, "empty"), (3, 4, "  ")])
-        self.assertIn("00:00:00.000 --> 00:00:01.500\na &lt;b&gt; --&gt; c", vtt)
-        self.assertEqual(vtt.count("-->"), 1)
-        self.assertEqual(text, "a <b> --> c")
-
-    def test_no_speech_means_no_captions(self):
-        self.assertEqual(media.webvtt([]), ("", ""))
-
-    def test_segments_are_replaced_by_signed_links(self):
-        playlist = "#EXTM3U\n#EXTINF:6.0,\nseg000.ts\n"
-        self.assertEqual(media.segments(playlist), [(6.0, "seg000.ts")])
-        self.assertIn("https://x/seg000.ts", media.signed_playlist(playlist, "https://x/{}".format))

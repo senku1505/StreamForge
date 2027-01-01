@@ -151,24 +151,3 @@ def master_playlist(renditions):
         lines.append(f"#EXT-X-STREAM-INF:BANDWIDTH={r.bandwidth},RESOLUTION={r.width}x{r.height}")
         lines.append(f"{r.name}.m3u8")
     return "\n".join(lines) + "\n"
-
-
-def timestamp(seconds):
-    ms = round(seconds * 1000)
-    return f"{ms // 3_600_000:02}:{ms // 60_000 % 60:02}:{ms // 1000 % 60:02}.{ms % 1000:03}"
-
-
-def webvtt(lines):
-    """(start, end, text) tuples -> a captions file and the plain transcript."""
-    cues, words = ["WEBVTT", ""], []
-    for start, end, text in lines:
-        text = " ".join(text.split())
-        if not text or end <= start:
-            continue
-        words.append(text)
-        # "<" and "&" are markup in WebVTT, and "-->" would look like a timing line.
-        safe = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-        cues += [f"{timestamp(start)} --> {timestamp(end)}", safe, ""]
-    if not words:
-        return "", ""
-    return "\n".join(cues), " ".join(words)

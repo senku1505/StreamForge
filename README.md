@@ -1,23 +1,23 @@
 # StreamForge
 
-Upload a video and share it as an adaptive stream with captions, at 1080p or whatever the source allows.
+Upload a video and share it as an adaptive stream, at 1080p or whatever the source allows.
 
-![The library page](docs/screenshot.jpg)
+![A video playing in the StreamForge player](docs/screenshot.jpg)
 
-[Features](#features) · [Quick start](#quick-start) · [Architecture](#architecture) · [How it works](#how-it-works) · [Speed](#speed) · [Deploy](#deploy) · [API](#api) · [Decisions](#decisions)
+[Features](#features) · [Quick start](#quick-start) · [Architecture](#architecture) · [How it works](#how-it-works) · [Player](#player) · [Speed](#speed) · [Deploy](#deploy) · [API](#api) · [Decisions](#decisions)
 
 ## Features
 
 - Watchable early: the smallest quality is published first, while the rest is still encoding
 - HLS in up to three qualities that never upscale the source, cut into 6-second segments
-- Captions written by Whisper, and search over titles and spoken words
-- Public, unlisted and private videos, with share links and view counts
+- Its own player: quality picker with auto switching, playback speed, screenshots, keyboard shortcuts and frame previews on the timeline
+- Public, unlisted and private videos, with share links, search and view counts
 - Live progress, automatic retries, and a retry button when a job still fails
 - Guest accounts, one per visitor, whose videos expire after 48 hours
 
 ## Tech stack
 
-Django, Django REST Framework, Postgres, FFmpeg, faster-whisper, S3-compatible storage (Cloudflare R2), hls.js, vanilla JavaScript, Vercel, Docker
+Django, Django REST Framework, Postgres, FFmpeg, S3-compatible storage (Cloudflare R2), hls.js, vanilla JavaScript, Vercel, Docker
 
 ## Quick start
 
@@ -31,7 +31,7 @@ pip install -r requirements-dev.txt
 ./scripts/dev.sh
 ```
 
-Open http://127.0.0.1:8000. This runs a stand-in for R2, the website and the worker, with a SQLite database. Each start is a fresh one. For captions locally, also run `pip install -r requirements-worker.txt`; the first video downloads the speech model.
+Open http://127.0.0.1:8000. This runs a stand-in for R2, the website and the worker, with a SQLite database. Each start is a fresh one.
 
 ## Architecture
 
@@ -47,11 +47,11 @@ flowchart LR
 
 | Part | Code | Job |
 | --- | --- | --- |
-| Pages | `videos/pages.py`, `templates/`, `static/` | HTML, playlists, captions |
+| Pages | `videos/pages.py`, `templates/`, `static/` | HTML, playlists, the player (`static/videos/player.js`) |
 | API | `videos/api.py` | Accounts, uploads, library, editing |
 | Queue | `videos/queue.py` | Claim, progress, retry, take over |
 | Worker | `videos/management/commands/worker.py` | Waits to be woken, runs jobs |
-| Pipeline | `videos/transcode.py`, `media.py`, `captions.py` | FFmpeg and Whisper |
+| Pipeline | `videos/transcode.py`, `media.py` | FFmpeg |
 | Storage | `videos/storage.py` | Every bucket call, including signing |
 | Housekeeping | `videos/cleanup.py` | Removes expired and unfinished uploads and stray files |
 
@@ -76,7 +76,7 @@ sequenceDiagram
     W->>S: smallest quality and previews
     Note over B,S: watchable from here
     W->>S: higher qualities
-    W->>W: captions, mark done
+    W->>W: mark done
     B->>A: GET /api/videos/{id}/ every 2 s
 ```
 
@@ -108,9 +108,25 @@ The bucket is private. The browser asks Django for a playlist; Django checks who
 
 Neon's free database sleeps after a few idle minutes and has a monthly compute allowance. A worker polling every few seconds would keep it awake all month. Instead the website wakes the worker, which drains the queue and then waits, looking on its own only every 30 minutes or when a retry is due.
 
+## Player
+
+The stream is plain HLS and [hls.js](https://github.com/video-dev/hls.js) picks the quality from how fast segments arrive. The controls are the site's own, in `player.js`.
+
+| Key | Action |
+| --- | --- |
+| Space or K | Play or pause |
+| ← → | Back or forward 5 seconds (J and L: 10) |
+| ↑ ↓ | Volume |
+| 0 to 9 | Jump to that tenth of the video |
+| < > | Slower or faster (0.5× to 2×) |
+| F, M | Full screen, mute |
+| S | Save the current frame as a PNG |
+
+A quality chosen by hand applies from the next segment, so within 6 seconds. A screenshot has the resolution that is playing. Where a browser plays HLS without `hls.js`, the quality picker is hidden.
+
 ## Speed
 
-Measured on 2 CPU cores, which is what a free Hugging Face Space gives, with a 60-second 1080p clip (59 MB) and captions off. The machine was not a Space, so expect different numbers there.
+Measured on 2 CPU cores, which is what a free Hugging Face Space gives, with a 60-second 1080p clip (59 MB). The machine was not a Space, so expect different numbers there.
 
 | | Watchable after | Everything done after |
 | --- | --- | --- |
@@ -178,7 +194,6 @@ See [.env.example](.env.example).
 | `ALLOWED_HOSTS` | website | Add your own domain here |
 | `MAX_UPLOAD_MB` (200), `MAX_DURATION_SECONDS` (600), `STORAGE_CAP_GB` (8) | website and worker | Limits |
 | `VIDEOS_PER_USER` (10), `VIDEOS_PER_GUEST` (3), `GUEST_TTL_HOURS` (48) | website | Limits |
-| `WHISPER_MODEL` (base) | worker | Set as a build argument in `Dockerfile.worker` |
 
 ## Common errors
 
@@ -204,7 +219,7 @@ Login uses the session cookie. Every `POST`, `PATCH` and `DELETE` needs the `csr
 | PATCH, DELETE | `/api/videos/{id}/` | owner |
 | POST | `/api/videos/{id}/uploaded/`, `/retry/` | owner |
 | POST | `/api/videos/{id}/view/` | anyone allowed to watch |
-| GET | `/v/{id}/master.m3u8`, `/v/{id}/720p.m3u8`, `/v/{id}/captions.vtt` | anyone allowed to watch |
+| GET | `/v/{id}/master.m3u8`, `/v/{id}/720p.m3u8` | anyone allowed to watch |
 
 ### Start an upload
 
@@ -217,7 +232,7 @@ Login uses the session cookie. Every `POST`, `PATCH` and `DELETE` needs the `csr
 }
 ```
 
-`playable` turns true as soon as one quality can be watched, before `status` is `done`. `video` also holds `owner`, `mine`, `stage`, `duration`, `width`, `height`, `views`, `language`, `has_captions`, `thumbnail`, `sprite`, `created_at`, `expires_at`, and for the owner `error` and `can_retry`.
+`playable` turns true as soon as one quality can be watched, before `status` is `done`. `video` also holds `owner`, `mine`, `stage`, `duration`, `width`, `height`, `views`, `thumbnail`, `sprite`, `created_at`, `expires_at`, and for the owner `error` and `can_retry`.
 
 ### Master playlist
 
@@ -252,7 +267,9 @@ Login uses the session cookie. Every `POST`, `PATCH` and `DELETE` needs the `csr
 | Delete the source after success | Keeping it | Saves storage. Cannot re-encode later |
 | Guests cannot publish | Open publishing | Strangers cannot put content on the front page |
 
-**Limits.** One worker handles one video at a time, so uploads wait in line. The worker sleeps after 48 idle hours unless the daily ping works. Captions use a small model and will make mistakes. Before encoding, the worker checks that the largest possible output still fits under the storage cap, so it can refuse a video that would in fact have fitted.
+**Limits.** One worker handles one video at a time, so uploads wait in line. The worker sleeps after 48 idle hours unless the daily ping works. Before encoding, the worker checks that the largest possible output still fits under the storage cap, so it can refuse a video that would in fact have fitted.
+
+**No captions.** They were built with Whisper and removed: the model small enough for a free CPU wrote Hindi speech in Urdu script, and the best one tried still got about four Hindi words in ten wrong.
 
 **Next.** Several workers, an encoding preset chosen by video length, password reset, and reporting of abusive videos.
 
@@ -263,7 +280,7 @@ pip install -r requirements-dev.txt
 DJANGO_DEBUG=1 python manage.py test videos
 ```
 
-They cover accounts, who may see and change what, upload limits, the queue (including two workers on Postgres) and the real FFmpeg pipeline on a generated clip. Speech recognition is replaced by a stub. GitHub Actions runs them against Postgres.
+They cover accounts, who may see and change what, upload limits, the queue (including two workers on Postgres) and the real FFmpeg pipeline on a generated clip. GitHub Actions runs them against Postgres.
 
 ## License
 

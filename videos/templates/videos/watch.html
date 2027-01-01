@@ -8,10 +8,30 @@
 {% block content %}
 <article id="watch" class="watch" data-id="{{ video.public_id }}" data-status="{{ video.status }}" data-mine="{{ mine|yesno:'1,' }}">
   {% if video.playable %}
-    <video controls playsinline preload="metadata" poster="{{ poster }}">
-      {% if video.captions %}<track kind="captions" label="Captions" srclang="{{ video.language|default:'en' }}" src="/v/{{ video.public_id }}/captions.vtt">{% endif %}
-    </video>
-    <div class="quality" id="quality" role="group" aria-label="Quality" hidden></div>
+    <div class="player{% if video.height > video.width %} tall{% endif %}" id="player" data-sprite="{{ sprite }}">
+      <video playsinline preload="metadata" poster="{{ poster }}"></video>
+      <button type="button" class="big" aria-label="Play"><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
+      <p class="flash" aria-live="polite"></p>
+      <div class="controls">
+        <div class="seek">
+          <div class="preview" hidden><div class="frame"></div><span></span></div>
+          <input type="range" class="timeline" min="0" max="1000" value="0" step="1" aria-label="Seek">
+        </div>
+        <div class="row">
+          <button type="button" class="play" aria-label="Play"><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3v14H7zM14 5h3v14h-3z"/></svg></button>
+          <button type="button" class="mute" aria-label="Mute"><svg class="i-sound" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="line" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg><svg class="i-muted" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="line" d="m16 9.5 5 5m0-5-5 5"/></svg></button>
+          <input type="range" class="volume" min="0" max="1" step="0.05" value="1" aria-label="Volume">
+          <span class="clock">0:00</span>
+          <span class="gap"></span>
+          <div class="menu speed"><button type="button" aria-haspopup="true" aria-expanded="false" aria-label="Playback speed">1×</button><div class="list" hidden></div></div>
+          <div class="menu quality"><button type="button" aria-haspopup="true" aria-expanded="false" aria-label="Quality">Auto</button><div class="list" hidden></div></div>
+          <button type="button" class="shot" aria-label="Take a screenshot" title="Screenshot (S)"><svg class="i-shot" viewBox="0 0 24 24" aria-hidden="true"><path class="line" d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle class="line" cx="12" cy="13" r="3.5"/></svg></button>
+          <button type="button" class="pip" aria-label="Picture in picture" title="Picture in picture"><svg class="i-pip" viewBox="0 0 24 24" aria-hidden="true"><path class="line" d="M3 5h18v14H3z"/><path d="M12 12h7v5h-7z"/></svg></button>
+          <button type="button" class="full" aria-label="Full screen" title="Full screen (F)"><svg class="i-full" viewBox="0 0 24 24" aria-hidden="true"><path class="line" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+        </div>
+      </div>
+    </div>
+    <p class="keys meta">Space play · ← → 5 s · ↑ ↓ volume · &lt; &gt; speed · F full screen · M mute · S screenshot</p>
     {% if video.status == "queued" or video.status == "processing" %}
       <div id="job">
         <p id="stage" class="meta" aria-live="polite">Higher qualities are on the way</p>
@@ -43,9 +63,6 @@
       <div><dt>Streams</dt><dd>{% for r in renditions %}{{ r.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd></div>
       <div><dt>Length</dt><dd>{{ video.duration|floatformat:0 }} s</dd></div>
     </dl>
-    {% if video.transcript %}
-      <details><summary>Transcript</summary><p>{{ video.transcript }}</p></details>
-    {% endif %}
   {% endif %}
 </article>
 {% endblock %}

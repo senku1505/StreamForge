@@ -1,26 +1,16 @@
-# The transcoding worker: FFmpeg, Whisper and `manage.py worker`.
+# The transcoding worker: FFmpeg and `manage.py worker`.
 FROM ubuntu:24.04
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends python3 python3-venv ffmpeg ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 
-ENV PATH=/opt/venv/bin:$PATH HF_HOME=/opt/models PYTHONUNBUFFERED=1
-ARG WHISPER_MODEL=base
-ENV WHISPER_MODEL=$WHISPER_MODEL
+ENV PATH=/opt/venv/bin:$PATH PYTHONUNBUFFERED=1
 
 RUN python3 -m venv /opt/venv
 WORKDIR /app
-COPY requirements.txt requirements-worker.txt ./
-RUN pip install --no-cache-dir -r requirements-worker.txt
-# Download the speech model while building, so starting up needs no internet.
-RUN python -c "from faster_whisper import download_model; download_model('$WHISPER_MODEL')" \
- && chmod -R a+rX /opt/models
-ENV HF_HUB_OFFLINE=1
-# Transcribe one second of silence, so a broken library fails the build, not a user's video.
-RUN ffmpeg -v error -f lavfi -i anullsrc=r=16000:cl=mono -t 1 /tmp/silence.wav \
- && python -c "from faster_whisper import WhisperModel; list(WhisperModel('$WHISPER_MODEL', device='cpu', compute_type='int8').transcribe('/tmp/silence.wav')[0])" \
- && rm /tmp/silence.wav
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
 
 COPY manage.py ./
 COPY streamforge ./streamforge

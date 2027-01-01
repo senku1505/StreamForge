@@ -38,7 +38,7 @@ export function clock(seconds) {
 
 const STAGES = {
   starting: "Starting", downloading: "Fetching your file", analyzing: "Reading the video",
-  transcoding: "Encoding", thumbnails: "Making previews", captions: "Writing captions",
+  transcoding: "Encoding", thumbnails: "Making previews",
   uploading: "Publishing", improving: "Encoding higher qualities",
 };
 

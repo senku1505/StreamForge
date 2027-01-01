@@ -47,9 +47,6 @@ class Video(models.Model):
     duration = models.FloatField(null=True, blank=True)
     width = models.PositiveIntegerField(null=True, blank=True)
     height = models.PositiveIntegerField(null=True, blank=True)
-    captions = models.TextField(blank=True)  # WebVTT
-    transcript = models.TextField(blank=True)  # the same words as plain text, for search
-    language = models.CharField(max_length=10, blank=True)
 
     views = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)

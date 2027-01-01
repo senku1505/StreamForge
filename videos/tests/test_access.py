@@ -19,11 +19,10 @@ class AccessTests(Base):
 
     def urls(self, video):
         i = video.public_id
-        return [f"/w/{i}/", f"/api/videos/{i}/", f"/v/{i}/master.m3u8", f"/v/{i}/720p.m3u8",
-                f"/v/{i}/captions.vtt"]
+        return [f"/w/{i}/", f"/api/videos/{i}/", f"/v/{i}/master.m3u8", f"/v/{i}/720p.m3u8"]
 
     def test_private_videos_are_hidden_from_everyone_else(self):
-        video = self.finished("private", captions="WEBVTT\n")
+        video = self.finished("private")
         for url in self.urls(video):
             self.assertEqual(self.client.get(url).status_code, 404, url)
         self.client.force_login(self.stranger)
@@ -38,8 +37,8 @@ class AccessTests(Base):
         self.assertEqual(self.client.get(f"/w/{video.public_id}/").status_code, 200)
         self.assertEqual(self.client.get("/api/videos/").json()["videos"], [])
 
-    def test_search_finds_titles_and_spoken_words(self):
-        self.finished("public", title="Sunset", transcript="the monsoon has arrived")
+    def test_search_finds_public_videos_by_title(self):
+        self.finished("public", title="Sunset")
         self.finished("public", title="Cooking")
         self.finished("private", title="Sunset secrets")
 
@@ -47,7 +46,7 @@ class AccessTests(Base):
             return [v["title"] for v in self.client.get("/api/videos/", {"q": q}).json()["videos"]]
 
         self.assertEqual(titles("sunset"), ["Sunset"])
-        self.assertEqual(titles("MONSOON"), ["Sunset"])
+        self.assertEqual(titles("SUN"), ["Sunset"])
         self.assertEqual(len(titles("")), 2)
 
     def test_playlist_has_signed_segment_links(self):

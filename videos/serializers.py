@@ -15,14 +15,13 @@ class VideoSerializer(serializers.ModelSerializer):
     mine = serializers.SerializerMethodField()
     thumbnail = serializers.SerializerMethodField()
     sprite = serializers.SerializerMethodField()
-    has_captions = serializers.SerializerMethodField()
     playable = serializers.BooleanField()
 
     class Meta:
         model = Video
         fields = [
             "id", "title", "owner", "mine", "visibility", "status", "stage", "progress",
-            "duration", "width", "height", "views", "language", "has_captions",
+            "duration", "width", "height", "views",
             "thumbnail", "sprite", "playable", "created_at", "expires_at",
         ]
 
@@ -37,9 +36,6 @@ class VideoSerializer(serializers.ModelSerializer):
 
     def get_sprite(self, video):
         return self.signed(video, "sprite.jpg")
-
-    def get_has_captions(self, video):
-        return bool(video.captions)
 
     def to_representation(self, video):
         data = super().to_representation(video)
