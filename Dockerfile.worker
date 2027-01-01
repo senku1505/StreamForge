@@ -17,6 +17,10 @@ RUN pip install --no-cache-dir -r requirements-worker.txt
 RUN python -c "from faster_whisper import download_model; download_model('$WHISPER_MODEL')" \
  && chmod -R a+rX /opt/models
 ENV HF_HUB_OFFLINE=1
+# Transcribe one second of silence, so a broken library fails the build, not a user's video.
+RUN ffmpeg -v error -f lavfi -i anullsrc=r=16000:cl=mono -t 1 /tmp/silence.wav \
+ && python -c "from faster_whisper import WhisperModel; list(WhisperModel('$WHISPER_MODEL', device='cpu', compute_type='int8').transcribe('/tmp/silence.wav')[0])" \
+ && rm /tmp/silence.wav
 
 COPY manage.py ./
 COPY streamforge ./streamforge
